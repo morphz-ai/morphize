@@ -13,11 +13,15 @@
   },
   "files": [
     "index.mjs",
+    "loader.mjs",
     "index.d.ts",
     "*.node",
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -114,6 +114,25 @@ pnpm test:node   # @morphize/core 原生绑定测试
 pnpm test:dsh    # @morphize/dsh 运行时、HTTP/SSE 与客户端测试
 ```
 
+## 预编译发布
+
+`@morphize/core` 主包仅包含纯 JS 与类型定义，通过 `optionalDependencies` 按平台自动拉取对应的预编译 `.node` 原生包，官方支持以下 5 个目标平台：
+
+- `darwin-arm64`（`@morphize/core-darwin-arm64`）
+- `darwin-x64`（`@morphize/core-darwin-x64`）
+- `linux-x64-gnu`（`@morphize/core-linux-x64-gnu`）
+- `linux-arm64-gnu`（`@morphize/core-linux-arm64-gnu`）
+- `win32-x64-msvc`（`@morphize/core-win32-x64-msvc`）
+
+可在本地构建后直接验证打包产物及 `optionalDependencies` 隔离加载链路：
+
+```bash
+pnpm build
+pnpm stage:release:local
+```
+
+自动化多平台构建与发布流程位于 [`.github/workflows/release.yml`](./.github/workflows/release.yml)。正式发布前可先手动触发 `workflow_dispatch`（默认 `dry_run=true`）验证全部 5 端编译与打包；确认仓库 Secrets 已配置 `NPM_TOKEN` 后，推送 `vX.Y.Z` Tag 即可自动发布 `@morphize/core-*`、`@morphize/core` 与 `@morphize/dsh` 至 npm 并生成 GitHub Release。
+
 ## 开源协议
 
 本仓库所有 Crate 与 Package 均基于 [MIT License](./LICENSE) 开源。

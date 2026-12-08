@@ -10,6 +10,7 @@
     "test:rust": "cargo test --workspace --exclude morphize-node",
     "test:node": "pnpm --filter @morphize/core test",
     "test:dsh": "pnpm --filter @morphize/dsh test",
-    "test": "pnpm test:rust && pnpm test:node && pnpm test:dsh"
+    "test": "pnpm test:rust && pnpm test:node && pnpm test:dsh",
+    "stage:release:local": "node scripts/stage-npm-release.mjs --local --pack --verify-local"
   }
 }

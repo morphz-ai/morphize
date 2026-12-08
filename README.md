@@ -114,6 +114,25 @@ pnpm test:node   # @morphize/core native binding tests
 pnpm test:dsh    # @morphize/dsh runtime, HTTP/SSE, and client bundle tests
 ```
 
+## Releasing / Prebuilt Binaries
+
+`@morphize/core` ships pure JS + TypeScript types and loads platform-specific `.node` binaries through `optionalDependencies` across 5 official targets:
+
+- `darwin-arm64` (`@morphize/core-darwin-arm64`)
+- `darwin-x64` (`@morphize/core-darwin-x64`)
+- `linux-x64-gnu` (`@morphize/core-linux-x64-gnu`)
+- `linux-arm64-gnu` (`@morphize/core-linux-arm64-gnu`)
+- `win32-x64-msvc` (`@morphize/core-win32-x64-msvc`)
+
+To verify the staged tarballs and isolated `optionalDependencies` loading locally:
+
+```bash
+pnpm build
+pnpm stage:release:local
+```
+
+Automated builds and publishing are configured in [`.github/workflows/release.yml`](./.github/workflows/release.yml). Run a manual `workflow_dispatch` with `dry_run=true` first to validate all 5 targets, or push a `vX.Y.Z` tag (with the `NPM_TOKEN` repository secret set) to publish `@morphize/core-*`, `@morphize/core`, and `@morphize/dsh` to npm and attach release tarballs to a GitHub Release.
+
 ## License
 
 All crates and packages in this repository are licensed under the [MIT License](./LICENSE).
