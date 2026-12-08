@@ -2,22 +2,44 @@
 
 [English](./README.md)
 
-**Morphize** 是一个面向 AI Agent 的 **结构化上下文引擎（Structured Context Engine）**。它用可事务治理、容量有界的上下文运行时，替代传统只增不减的线性对话历史与有损摘要。
+**Morphize** 是一个面向 AI Agent 的 **结构化上下文引擎（Structured Context Engine）**。它由两个可独立组合、协同工作的核心组件构成——**Context（`morphize-context`）** 与 **Memory（`morphize-memory`）**，用可事务治理、容量有界的运行时，替代传统只增不减的线性对话历史与有损摘要。
 
-## 核心机制
+## 核心架构
 
-Morphize 不把越来越长的原始聊天流水账直接塞进模型，而是将每一轮活跃上下文划分为三层：
+Morphize 不把越来越长的原始聊天流水账直接塞进模型，而是由 **Context** 与 **Memory** 分工管理三层结构：
 
-- **Inbox**：每轮用户消息、助手输出和工具结果都会进入有序观测流，并分配紧凑的引用句柄（`@e1`、`@e2` ...）。
-- **Mind**：模型通过事务把重要事实、决策、计划和约束提炼为结构化认知帧（`f1`、`f2` ...），并保留来源证据与语义关联；关键条目可标记 `protected` 防止误淘汰。
-- **Archive**：当某条原始观测已经被充分吸收进 **Mind**，模型可将其从当前窗口退役（`retire`）。退役条目仍无损保存在本地 SQLite 中，配合中英文全文索引随时通过 `recall` 按需调回。
+- **Context（`morphize-context`）** —— 负责活跃上下文窗口的组织、事务演进与预算控制：
+  - **Inbox**：每轮用户消息、助手输出和工具结果进入有序观测流，并分配紧凑的引用句柄（`@e1`、`@e2` ...）。
+  - **Mind**：模型通过事务把关键事实、决策、计划和约束提炼为结构化认知帧（`f1`、`f2` ...），保留来源证据与语义关联；关键帧可标记 `protected` 防止误淘汰。
+  - **分级压力控制**：当上下文占用逼近阈值（`normal` -> `notice` -> `warning` -> `critical`）时，保持工具 Schema 不变（稳定 KV Cache），暂停外部物理工具，直到模型通过 `context_tx` 完成整理并释放空间。
+- **Memory（`morphize-memory`）** —— 负责持久化存储与跨轮召回：
+  - **Archive**：当原始观测被吸收进 **Mind** 后，模型可将其从当前窗口退役（`retire`）。退役条目无损保存在本地 SQLite 中，配合中英文全文索引通过 `recall` 按需调回。
 
-当上下文占用逼近预算阈值（`normal` -> `notice` -> `warning` -> `critical`）时，引擎会在保持工具 Schema 不变（稳定 KV Cache）的前提下暂停外部物理工具，直到模型通过 `context_tx` 完成整理并释放空间。
+## 快速上手（源码构建）
 
-## 快速示例（`@morphize/core`）
+> 说明：`@morphize/core` 与 `@morphize/dsh` 暂未发布至 npm，请按以下步骤从源码构建运行。
+
+### 环境要求
+
+- **Rust** `>= 1.80`
+- **Node.js** `>= 20`
+- **pnpm** `10.x`
+
+### 1. 克隆并构建
+
+```bash
+git clone https://github.com/morphz-ai/morphize.git
+cd morphize
+pnpm install
+pnpm build
+```
+
+### 2. 运行 Node.js 示例
+
+在仓库根目录保存为 `example.mjs` 后执行 `node example.mjs`：
 
 ```js
-import { MorphizeEngine } from '@morphize/core'
+import { MorphizeEngine } from './packages/morphize-node/index.mjs'
 
 const engine = await MorphizeEngine.open('./context.db')
 await engine.ensureContext('session-1')
@@ -48,13 +70,31 @@ console.log(hits.hits)
 await engine.close()
 ```
 
-## DeepSeek Harness 插件（`@morphize/dsh`）
+### 3. 在 DeepSeek Harness 中加载 `@morphize/dsh`
 
-`@morphize/dsh` 为 DeepSeek Harness 提供开箱即用的上下文管理能力：
+将构建好的插件目录链接到你的 DSH Profile（如 `web`）：
 
-- **上下文工具与整理门控**：注入 `context_tx` 与 `recall` 工具，实时评估上下文压力并在临界状态下保护工具执行边界。
-- **会话级容量调节**：可通过界面控件或 `/memory` 命令按会话灵活调整活跃上下文上限。
-- **右侧上下文面板**：集成 Mind 列表（支持 `受保护` 标签与筛选）与力导向关系图谱、Inbox 观测流、FTS5 归档检索，以及可折叠语法着色的 S-Expr 上下文阅读器。
+```bash
+dsh plugin --profile web add /path/to/morphize/packages/dsh-plugin
+```
+
+并在该 Profile 的 `package.json` 中确认 `dsh.profile.bundles` 包含 `"@morphize/dsh"`：
+
+```json
+{
+  "dsh": {
+    "profile": {
+      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@morphize/dsh"]
+    }
+  }
+}
+```
+
+加载后，`@morphize/dsh` 将同时接入 Context 与 Memory 能力：
+
+- 注入 `context_tx` 与 `recall` 工具，实时评估上下文压力并在临界状态下保护工具边界。
+- 支持通过界面上限控件或 `/memory` 命令（`status`、`auto`、`64k` 等）按会话调节工作记忆/活跃上下文上限。
+- 在右侧栏提供 **Context** 面板，集成 Mind 列表（支持 `受保护` 标签与筛选）、力导向关系图谱、Inbox 观测流、FTS5 归档检索以及可折叠语法着色 S-Expr 阅读器。
 
 ## 仓库结构
 
@@ -65,25 +105,10 @@ await engine.close()
 | [`packages/morphize-node`](./packages/morphize-node) | `MorphizeEngine` 的 N-API Node.js 原生绑定包（`@morphize/core`） |
 | [`packages/dsh-plugin`](./packages/dsh-plugin) | DeepSeek Harness 插件与上下文面板（`@morphize/dsh`） |
 
-## 本地开发
-
-### 环境要求
-
-- **Rust** `>= 1.80`
-- **Node.js** `>= 20`
-- **pnpm** `10.x`
-
-### 构建与测试
+## 运行测试
 
 ```bash
-pnpm install
-pnpm build
-pnpm test
-```
-
-分模块测试命令：
-
-```bash
+pnpm test        # 全量测试：Rust + @morphize/core + @morphize/dsh
 pnpm test:rust   # Rust workspace 测试
 pnpm test:node   # @morphize/core 原生绑定测试
 pnpm test:dsh    # @morphize/dsh 运行时、HTTP/SSE 与客户端测试

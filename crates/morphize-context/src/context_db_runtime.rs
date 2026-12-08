@@ -113,7 +113,6 @@ macro_rules! backfill_runtime_heads {
         }
     }};
 }
-pub(crate) use backfill_runtime_heads;
 
 #[derive(Debug, Clone)]
 pub struct ContextDbRuntimeAdapter {
@@ -151,6 +150,7 @@ pub(crate) struct RuntimeMutationBasis {
     pub(crate) hash_only_node_ids: BTreeSet<String>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub(crate) struct RuntimeStoragePatch {
     pub(crate) expected_context_revision: u64,
@@ -262,6 +262,7 @@ async fn persist_runtime_head(
     Ok(())
 }
 
+#[allow(dead_code)]
 impl ContextDbRuntimeAdapter {
     pub async fn attach(pool: SqlitePool) -> ContextDbResult<Self> {
         let db = SqliteContextDb::attach(pool.clone()).await?;
@@ -2100,6 +2101,7 @@ pub(crate) fn desired_nodes(
 ///
 /// Initialization, migration verification and explicit broad replacement all
 /// share this constructor.
+#[cfg(test)]
 pub(crate) fn materialize_context_state_snapshot(
     context_id: &str,
     state: &MindState,
@@ -2758,6 +2760,7 @@ fn verify_runtime_node_hash(
     Ok(calculated)
 }
 
+#[allow(dead_code)]
 pub(crate) fn decode_retired_event_id(body_sexpr: &str) -> ContextDbResult<String> {
     let ContextNodeValue::Retired(event_id) =
         decode_context_value(body_sexpr, ContextCollection::Retired)

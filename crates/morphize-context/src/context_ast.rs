@@ -1,4 +1,4 @@
-//! Canonical native S-expression codec for Morphz's persistent cognitive AST.
+//! Canonical native S-expression codec for Morphize's persistent cognitive AST.
 //!
 //! This is the only serialization boundary between the Context domain and a
 //! ContextStore backend. SQLite and PostgreSQL persist the exact returned

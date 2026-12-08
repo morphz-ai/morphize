@@ -14,7 +14,9 @@
   "files": [
     "index.mjs",
     "index.d.ts",
-    "*.node"
+    "*.node",
+    "README.md",
+    "LICENSE"
   ],
   "license": "MIT",
   "repository": {
@@ -25,6 +27,7 @@
   "scripts": {
     "build": "cargo build -p morphize-node && node scripts/copy-native.mjs",
     "build:release": "cargo build -p morphize-node --release && node scripts/copy-native.mjs --release",
+    "prepublishOnly": "pnpm build:release && pnpm test",
     "test": "node --test test/*.test.mjs"
   }
 }

@@ -385,7 +385,7 @@ impl SqliteContextDb {
         .await?;
         if has_pre_batch2_tables != 0 {
             return Err(ContextDbError::Precondition(
-                "SQLite file contains pre-Batch-2 experimental_contextdb_* tables; upgrade via Morphz Runtime or morphz-migrate-legacy-contextdb before opening standalone ContextDB"
+                "SQLite file contains legacy experimental_contextdb_* tables that are not supported by standalone ContextDB"
                     .to_string(),
             ));
         }

@@ -1,4 +1,4 @@
-//! Backend-neutral protocol for Morphz's authoritative structured Context.
+//! Backend-neutral protocol for Morphize's authoritative structured Context.
 //!
 //! The Context domain emits these mutations while it applies an agent
 //! transaction. SQLite, PostgreSQL and future ContextDB backends consume the
@@ -98,21 +98,6 @@ pub struct ContextStateHead {
 pub enum ContextStateCommit {
     Committed { head: ContextStateHead },
     Conflict { current_revision: Option<u64> },
-}
-
-pub(crate) fn ensure_context_head_matches_state(
-    head: Option<&ContextStateHead>,
-    state: Option<&ContextStateRecord>,
-) -> Result<(), String> {
-    if let (Some(head), Some(state)) = (head, state) {
-        if state.revision != head.revision || state.state_hash != head.state_hash {
-            return Err(format!(
-                "Context '{}' head (rev={}, hash={}) diverges from decoded AST state (rev={}, hash={})",
-                head.context_id, head.revision, head.state_hash, state.revision, state.state_hash
-            ));
-        }
-    }
-    Ok(())
 }
 
 /// Stable logical identity for a relation value.

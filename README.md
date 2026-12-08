@@ -2,22 +2,44 @@
 
 [简体中文](./README.zh-CN.md)
 
-**Morphize** is a **Structured Context Engine for AI Agents**. It replaces unbounded append-only chat transcripts and lossy linear compaction with a transactional, token-bounded context runtime.
+**Morphize** is a **Structured Context Engine for AI Agents**. It pairs two composable components—**Context** (`morphize-context`) and **Memory** (`morphize-memory`)—to replace unbounded append-only chat transcripts and lossy linear compaction with a transactional, token-bounded runtime.
 
 ## How It Works
 
-Instead of feeding an ever-growing linear log into the model, Morphize organizes every turn into three explicit layers:
+Instead of feeding an ever-growing transcript into the model, Morphize splits responsibilities across two core components and three data layers:
 
-- **Inbox** — Recent user messages, assistant replies, and tool results enter an ordered stream with short reference handles (`@e1`, `@e2`, ...).
-- **Mind** — The model distills durable facts, decisions, plans, and constraints into structured frames (`f1`, `f2`, ...) linked to their source observations and semantic relations. Critical frames can be marked `protected` so they are never accidentally dropped.
-- **Archive** — Once raw observations are absorbed into **Mind**, the model retires them from the active prompt window. Retired entries remain persisted in SQLite with full-text search (English and CJK) for on-demand `recall`.
+- **Context (`morphize-context`)** — Shapes and validates the active prompt window:
+  - **Inbox**: Recent user messages, assistant replies, and tool results enter an ordered stream with short reference handles (`@e1`, `@e2`, ...).
+  - **Mind**: The model distills durable facts, decisions, plans, and constraints into structured frames (`f1`, `f2`, ...) linked to their sources and semantic relations, with `protected` frames shielded from accidental retirement.
+  - **Bounded Pressure Control**: When usage approaches the token budget (`normal` -> `notice` -> `warning` -> `critical`), Morphize pauses external physical tools while keeping tool schemas intact for prompt-cache stability until the model compacts state via `context_tx`.
+- **Memory (`morphize-memory`)** — Persists and retrieves across sessions:
+  - **Archive**: Once raw observations are absorbed into **Mind**, the model retires them from the active prompt window. Retired entries remain stored in SQLite with full-text search (English and CJK) for on-demand `recall`.
 
-When context usage approaches the model's budget (`normal` -> `notice` -> `warning` -> `critical`), Morphize pauses external physical tools while keeping tool schemas intact for prompt-cache stability until the model compacts state via `context_tx`.
+## Getting Started (From Source)
 
-## Quick Example (`@morphize/core`)
+> Note: `@morphize/core` and `@morphize/dsh` are not yet published to npm; build directly from source below.
+
+### Prerequisites
+
+- **Rust** `>= 1.80`
+- **Node.js** `>= 20`
+- **pnpm** `10.x`
+
+### 1. Clone & Build
+
+```bash
+git clone https://github.com/morphz-ai/morphize.git
+cd morphize
+pnpm install
+pnpm build
+```
+
+### 2. Run the Node.js Quick Example
+
+Save as `example.mjs` at the repository root and run `node example.mjs`:
 
 ```js
-import { MorphizeEngine } from '@morphize/core'
+import { MorphizeEngine } from './packages/morphize-node/index.mjs'
 
 const engine = await MorphizeEngine.open('./context.db')
 await engine.ensureContext('session-1')
@@ -48,42 +70,45 @@ console.log(hits.hits)
 await engine.close()
 ```
 
-## DeepSeek Harness Plugin (`@morphize/dsh`)
+### 3. Load `@morphize/dsh` into DeepSeek Harness
 
-`@morphize/dsh` integrates Morphize into DeepSeek Harness as a plugin:
+Link the built plugin package into a DSH profile (e.g. `web`):
 
-- **Agent tools & maintenance gate**: Injects `context_tx` and `recall`, tracks token pressure, and enforces clean compaction when reaching critical limits.
-- **Per-session budget control**: Adjust active context limits per session via the UI control or `/memory`.
-- **Context Panel UI**: Right-sidebar inspector with Mind frames (including `protected` filtering and an interactive force-directed graph), live Inbox weights, FTS5 Archive search, and a collapsible S-Expression reader.
+```bash
+dsh plugin --profile web add /path/to/morphize/packages/dsh-plugin
+```
+
+Make sure `"@morphize/dsh"` is included in `dsh.profile.bundles` in that profile's `package.json`:
+
+```json
+{
+  "dsh": {
+    "profile": {
+      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@morphize/dsh"]
+    }
+  }
+}
+```
+
+`@morphize/dsh` wires both components together inside DeepSeek Harness:
+
+- Injects `context_tx` and `recall`, tracks token pressure, and enforces clean compaction at critical limits.
+- Lets you control active limits per session via the composer control or `/memory` (`status`, `auto`, `64k`, ...).
+- Adds a right-sidebar **Context** panel with Mind frames (`protected` filtering & interactive force-directed graph), Inbox weights, FTS5 Archive search, and an S-Expression reader.
 
 ## Packages
 
 | Package / Crate | Description |
 | --- | --- |
-| [`crates/morphize-context`](./crates/morphize-context) | Core S-Expression AST, MVCC `context_tx` engine, Merkle state hashing, and bounded context projection |
+| [`crates/morphize-context`](./crates/morphize-context) | S-Expression AST, MVCC `context_tx` engine, Merkle state hashing, and bounded context projection |
 | [`crates/morphize-memory`](./crates/morphize-memory) | SQLite persistence, observation ingestion, and CJK/English FTS5 `recall` backend |
 | [`packages/morphize-node`](./packages/morphize-node) | `@morphize/core` N-API native Node.js bindings over `MorphizeEngine` |
 | [`packages/dsh-plugin`](./packages/dsh-plugin) | `@morphize/dsh` DeepSeek Harness plugin and Web UI Context Panel |
 
-## Development
-
-### Prerequisites
-
-- **Rust** `>= 1.80`
-- **Node.js** `>= 20`
-- **pnpm** `10.x`
-
-### Build & Test
+## Running Tests
 
 ```bash
-pnpm install
-pnpm build
-pnpm test
-```
-
-Run individual suites:
-
-```bash
+pnpm test        # Full suite: Rust + @morphize/core + @morphize/dsh
 pnpm test:rust   # Cargo workspace tests
 pnpm test:node   # @morphize/core native binding tests
 pnpm test:dsh    # @morphize/dsh runtime, HTTP/SSE, and client bundle tests
