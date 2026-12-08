@@ -154,15 +154,19 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         shell: bash
         run: |
-          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
-            echo "::error::NPM_TOKEN repository secret is required to publish packages to npm."
-            exit 1
+          npm install -g npm@latest
+          echo "Using npm $(npm --version)"
+
+          if [[ -n "${NODE_AUTH_TOKEN:-}" ]]; then
+            echo "Using configured NPM_TOKEN fallback authentication."
+            NPM_CONFIG_USERCONFIG="$(mktemp)"
+            chmod 600 "$NPM_CONFIG_USERCONFIG"
+            trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
+            printf 'registry=https://registry.npmjs.org/\n//registry.npmjs.org/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > "$NPM_CONFIG_USERCONFIG"
+            export NPM_CONFIG_USERCONFIG
+          else
+            echo "Using npm OIDC Trusted Publishing (no NPM_TOKEN configured)."
           fi
-          NPM_CONFIG_USERCONFIG="$(mktemp)"
-          chmod 600 "$NPM_CONFIG_USERCONFIG"
-          trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
-          printf 'registry=https://registry.npmjs.org/\n//registry.npmjs.org/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > "$NPM_CONFIG_USERCONFIG"
-          export NPM_CONFIG_USERCONFIG
 
           VERSION="${{ steps.meta.outputs.version }}"
           TAG_ARGS=()
