@@ -47,7 +47,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -55,9 +55,9 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Build morphize-node (${{ matrix.target }})
         env:
@@ -68,7 +68,7 @@ jobs:
         run: node packages/morphize-node/scripts/copy-native.mjs --release --target ${{ matrix.target }} --triplet ${{ matrix.triplet }} --out-dir artifacts/${{ matrix.triplet }}
 
       - name: Upload native artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: morphize-native-${{ matrix.triplet }}
           path: artifacts/${{ matrix.triplet }}/morphize_node.${{ matrix.triplet }}.node
@@ -84,20 +84,20 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
           version: 10.27.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -116,7 +116,7 @@ jobs:
         run: pnpm test:node && pnpm test:dsh && pnpm test:openclaw
 
       - name: Download prebuilt native artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: morphize-native-*
           path: release-artifacts
@@ -140,7 +140,7 @@ jobs:
         run: node scripts/stage-npm-release.mjs --artifacts-dir release-artifacts --version "${{ steps.meta.outputs.version }}" --pack --verify-local
 
       - name: Upload packed tarballs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: morphize-npm-tarballs-${{ steps.meta.outputs.version }}
           path: |
@@ -190,7 +190,7 @@ jobs:
 
       - name: Create GitHub Release
         if: github.event_name == 'push'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist-release/tarballs/*.tgz
           generate_release_notes: true
