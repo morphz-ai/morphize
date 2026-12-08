@@ -1,0 +1,22 @@
+[package]
+name = "morphize-memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+icu_segmenter = "2.2"
+morphize-context = { path = "../morphize-context" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio-rustls", "sqlite", "chrono", "json"] }
+libsqlite3-sys = { version = "=0.30.1", default-features = false, features = ["bundled", "unlock_notify"] }
+tokio = { version = "1", features = ["sync", "macros", "rt"] }
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+tempfile = "3.8"
+tokio = { version = "1", features = ["full"] }

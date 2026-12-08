@@ -1,0 +1,10 @@
+target/
+node_modules/
+dist/
+lib/
+*.node
+.dsh-dev/
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
