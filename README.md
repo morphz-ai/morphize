@@ -4,7 +4,7 @@
 
 **Morphize** is a cross-host **Structured Context Engine** that turns append-only linear chat history into a transactional, bounded, and auditable context runtime.
 
-Instead of treating LLM context as an ever-growing transcript or bolting on an opaque external RAG "memory plugin", Morphize models the active prompt window itself as a versioned **`ContextDB`** (`Mind` AST + `Inbox` observations + MVCC `context_tx` + lossless FTS5 `Archive`).
+Instead of treating LLM context as an ever-growing transcript or bolting on an opaque external RAG "memory plugin", Morphize models the active prompt window itself as a transactional **`ContextDB`** (`Mind` AST + `Inbox` observations + MVCC `context_tx` + lossless FTS5 `Archive`).
 
 ## Why Structured Context?
 
@@ -89,4 +89,4 @@ pnpm test:dsh    # @morphize/dsh runtime, HTTP/SSE, and client bundle tests
 
 ## License
 
-Dual-package source and bindings in this repository are licensed under the [MIT License](./LICENSE).
+All crates and packages in this repository are licensed under the [MIT License](./LICENSE).

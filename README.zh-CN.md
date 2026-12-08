@@ -4,7 +4,7 @@
 
 **Morphize** 是一个跨宿主的 **结构化上下文引擎（Structured Context Engine）**，将传统的追加式线性对话历史升级为可事务治理、容量有界且状态可审计的上下文运行时。
 
-Morphize 并非外挂式的“外部记忆插件”，而是直接重构进入大模型窗口本身的活跃上下文组织方式——将每一轮上下文抽象为可版本化的 **`ContextDB`**（`Mind` AST + `Inbox` 有序观测流 + MVCC `context_tx` 事务 + 无损 FTS5 `Archive`）。
+Morphize 并非外挂式的“外部记忆插件”，而是直接重构进入大模型窗口本身的活跃上下文组织方式——将每一轮上下文抽象为受事务治理的 **`ContextDB`**（`Mind` AST + `Inbox` 有序观测流 + MVCC `context_tx` 事务 + 无损 FTS5 `Archive`）。
 
 ## 为什么做结构化上下文引擎？
 
