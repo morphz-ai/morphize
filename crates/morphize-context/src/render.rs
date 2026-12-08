@@ -331,7 +331,7 @@ fn build_context_children(
     children
 }
 
-/// Renders Inbox-First canonical Structured Context S-expression, enforces unified
+/// Renders the canonical Structured Context S-expression, enforces unified
 /// token pressure evaluation (`Normal` / `Notice` / `Warning` / `Critical`) with
 /// optional bounded critical-maintenance Inbox slicing (never silently dropping
 /// Mind frames), and records residency metadata into `ContextViewManifest`.

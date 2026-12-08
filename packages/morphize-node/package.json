@@ -1,7 +1,7 @@
 {
   "name": "@morphize/core",
   "version": "0.1.0",
-  "description": "Native Node.js binding for Morphize structured ContextDB + Mind AST + FTS5 Recall engine",
+  "description": "Node.js native bindings for the Morphize structured context engine",
   "type": "module",
   "main": "index.mjs",
   "types": "index.d.ts",

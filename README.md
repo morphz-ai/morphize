@@ -2,87 +2,89 @@
 
 [简体中文](./README.zh-CN.md)
 
-**Morphize** is a **Structured Context Engine for AI Agents** that turns append-only linear chat history into a transactional, bounded, and auditable context runtime.
+**Morphize** is a **Structured Context Engine for AI Agents**. It replaces unbounded append-only chat transcripts and lossy linear compaction with a transactional, token-bounded context runtime.
 
-Instead of treating LLM context as an ever-growing transcript or bolting on an opaque external RAG "memory plugin", Morphize models the active prompt window itself as a transactional **`ContextDB`** (`Mind` AST + `Inbox` observations + MVCC `context_tx` + lossless FTS5 `Archive`).
+## How It Works
 
-## Why Structured Context?
+Instead of feeding an ever-growing linear log into the model, Morphize organizes every turn into three explicit layers:
 
-Append-only chat logs degrade over long-horizon agent runs: stale tool outputs accumulate, linear compaction loses structural invariants, and critical constraints get buried or truncated silently.
+- **Inbox** — Recent user messages, assistant replies, and tool results enter an ordered stream with short reference handles (`@e1`, `@e2`, ...).
+- **Mind** — The model distills durable facts, decisions, plans, and constraints into structured frames (`f1`, `f2`, ...) linked to their source observations and semantic relations. Critical frames can be marked `protected` so they are never accidentally dropped.
+- **Archive** — Once raw observations are absorbed into **Mind**, the model retires them from the active prompt window. Retired entries remain persisted in SQLite with full-text search (English and CJK) for on-demand `recall`.
 
-Morphize solves this at the **context runtime** layer:
+When context usage approaches the model's budget (`normal` -> `notice` -> `warning` -> `critical`), Morphize pauses external physical tools while keeping tool schemas intact for prompt-cache stability until the model compacts state via `context_tx`.
 
-- **Inbox-First Ingestion**: Every user turn, assistant turn, and tool output enters a durable ordered `Inbox` with compact `@eN` reference handles.
-- **Mind AST (`frames`, `relations`, `protected`, `retiring`)**: The model governs its own working representation inside `ContextDB`—distilling observations into typed `f-N` cognitive frames, linking provenance (`@eN -> f-N`) and semantic relations, and shielding critical invariants with `protected` frames.
-- **MVCC `context_tx` with Merkle Commitment**: Every context mutation (`derive`, `revise`, `retire`, `protect`, `unprotect`, `relate`, `checkpoint`, `rollback`) executes transactionally with CAS version checks and deterministic state hashes.
-- **Bounded Projection & Pressure Gating**: Context projection enforces explicit token budgets (`normal` -> `notice` -> `warning` -> `critical`). Reaching `critical` pauses external tools while preserving tool schemas for KV-cache stability until `context_tx` reclaims capacity.
-- **Lossless SQLite + FTS5 `recall`**: Retiring an observation or frame removes it from the active prompt surface without deleting it—preserving full history for CJK/English (`icu_segmenter`) lexical search, range queries, and exact `@eN` lookup.
+## Quick Example (`@morphize/core`)
 
-## Architecture
+```js
+import { MorphizeEngine } from '@morphize/core'
 
-```text
-  Host Turn Events (User / Assistant / Tool Results)
-                         │
-                         ▼
-         ┌───────────────────────────────┐
-         │      morphize-memory          │  SQLite persistence + FTS5 (icu_segmenter)
-         │  (observations, context_tx)   │
-         └───────────────┬───────────────┘
-                         │
-                         ▼
-         ┌───────────────────────────────┐
-         │      morphize-context         │  S-Expr AST · MindState · Merkle hash
-         │   Inbox-First Projection      │  Bounded sliding window + pressure levels
-         └───────────────┬───────────────┘
-                         │
-            ┌────────────┴────────────┐
-            ▼                         ▼
-   @morphize/core              @morphize/dsh
-  (napi-rs Node SDK)    (DeepSeek Harness Bundle Plugin)
-                              ├── Context tools: context_tx & recall
-                              ├── Critical-maintenance tool gate
-                              ├── Dynamic cap control (/memory, pill)
-                              └── Web UI Context Panel & Force Graph
+const engine = await MorphizeEngine.open('./context.db')
+await engine.ensureContext('session-1')
+
+// 1. Ingest turn events into Inbox
+await engine.ingestObservations('session-1', [
+  {
+    externalId: 'u-1',
+    hostSeq: 1,
+    turn: 1,
+    kind: 'user_message',
+    body: 'Project Apollo requires RBAC checks and instant rollback.',
+  },
+])
+
+// 2. Distill into Mind and retire the raw observation
+await engine.applyContextTx(
+  'session-1',
+  '(context-tx (base-version 0) (reason "capture policy") (derive f1 (from @e1) (fact "Apollo requires RBAC + instant rollback")) (retire @e1))',
+)
+
+// 3. Project the bounded prompt context & search Archive when needed
+const snapshot = await engine.project('session-1', { turn: 2, tokenBudget: 64000 })
+const hits = await engine.recall('session-1', { mode: 'search', query: 'RBAC' })
+
+console.log(snapshot.renderedSexpr)
+console.log(hits.hits)
+await engine.close()
 ```
 
-## Workspace Layout
+## DeepSeek Harness Plugin (`@morphize/dsh`)
 
-- **`crates/morphize-context`** — Pure Rust S-Expr parser/printer, `MindState` AST, canonical Merkle commitment, MVCC `context_tx` planner/executor, and bounded `Inbox-First` structured context renderer.
-- **`crates/morphize-memory`** — SQLite backend (`ContextDB`, `morphize_observations`, `icu_segmenter`-tokenized FTS5 index) powering transactional commits and bounded `recall`.
-- **`packages/morphize-node` (`@morphize/core`)** — Native Node.js (`napi-rs`) bindings over `MorphizeEngine`.
-- **`packages/dsh-plugin` (`@morphize/dsh`)** — Zero-fork Cordis bundle plugin for DeepSeek Harness (`@deepseek-ai/dsh`), including:
-  - Dynamic Hard Limit overrides per session (`32K`–`512K`, custom input, or `Auto` derived from the active model's `contextWindow`) and composer KV-cache hit tooltip.
-  - Right-sidebar **Context Panel** featuring:
-    - **Mind**: Cognitive frame list with `受保护` (`protected`) badges & filter, plus an interactive `d3-force` Canvas constellation graph.
-    - **Inbox**: Live observation stream with token weights and on-demand inspection.
-    - **Archive**: Lossless CJK/English FTS5 search and retired-frame history.
-    - **Context**: Structured breakdown, collapsible syntax-highlighted **S-Expr Reader**, and raw prompt inspection.
+`@morphize/dsh` integrates Morphize into DeepSeek Harness as a plugin:
 
-## Development & Verification
+- **Agent tools & maintenance gate**: Injects `context_tx` and `recall`, tracks token pressure, and enforces clean compaction when reaching critical limits.
+- **Per-session budget control**: Adjust active context limits per session via the UI control or `/memory`.
+- **Context Panel UI**: Right-sidebar inspector with Mind frames (including `protected` filtering and an interactive force-directed graph), live Inbox weights, FTS5 Archive search, and a collapsible S-Expression reader.
+
+## Packages
+
+| Package / Crate | Description |
+| --- | --- |
+| [`crates/morphize-context`](./crates/morphize-context) | Core S-Expression AST, MVCC `context_tx` engine, Merkle state hashing, and bounded context projection |
+| [`crates/morphize-memory`](./crates/morphize-memory) | SQLite persistence, observation ingestion, and CJK/English FTS5 `recall` backend |
+| [`packages/morphize-node`](./packages/morphize-node) | `@morphize/core` N-API native Node.js bindings over `MorphizeEngine` |
+| [`packages/dsh-plugin`](./packages/dsh-plugin) | `@morphize/dsh` DeepSeek Harness plugin and Web UI Context Panel |
+
+## Development
 
 ### Prerequisites
 
-- **Rust**: `>= 1.80` (with `cargo`)
-- **Node.js**: `>= 20`
-- **pnpm**: `10.x`
+- **Rust** `>= 1.80`
+- **Node.js** `>= 20`
+- **pnpm** `10.x`
 
 ### Build & Test
 
 ```bash
-# Install JS workspace dependencies
 pnpm install
-
-# Build native addon (@morphize/core) + DSH plugin (@morphize/dsh)
 pnpm build
-
-# Run the full verification suite (Rust crates + @morphize/core + @morphize/dsh)
 pnpm test
 ```
 
-Individual suites can also be run separately:
+Run individual suites:
 
 ```bash
-pnpm test:rust   # cargo test --workspace --exclude morphize-node
+pnpm test:rust   # Cargo workspace tests
 pnpm test:node   # @morphize/core native binding tests
 pnpm test:dsh    # @morphize/dsh runtime, HTTP/SSE, and client bundle tests
 ```

@@ -1,7 +1,7 @@
 {
   "name": "@morphize/dsh",
   "version": "0.1.0",
-  "description": "Structured Context engine (ContextDB, Mind AST, MVCC context_tx, FTS5 recall) as a zero-fork Cordis bundle plugin for DeepSeek Harness",
+  "description": "Structured context engine plugin for DeepSeek Harness",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
