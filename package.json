@@ -6,11 +6,12 @@
   "packageManager": "pnpm@10.27.0",
   "scripts": {
     "build:native": "pnpm --filter @morphize/core build",
-    "build": "pnpm --filter @morphize/core build && pnpm --filter @morphize/dsh build",
+    "build": "pnpm --filter @morphize/core build && pnpm --filter @morphize/dsh build && pnpm --filter @morphize/openclaw build",
     "test:rust": "cargo test --workspace --exclude morphize-node",
     "test:node": "pnpm --filter @morphize/core test",
     "test:dsh": "pnpm --filter @morphize/dsh test",
-    "test": "pnpm test:rust && pnpm test:node && pnpm test:dsh",
+    "test:openclaw": "pnpm --filter @morphize/openclaw test",
+    "test": "pnpm test:rust && pnpm test:node && pnpm test:dsh && pnpm test:openclaw",
     "stage:release:local": "node scripts/stage-npm-release.mjs --local --pack --verify-local"
   }
 }

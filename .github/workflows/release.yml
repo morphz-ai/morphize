@@ -112,8 +112,8 @@ jobs:
       - name: Type-check plugin client
         run: pnpm --filter @morphize/dsh exec tsc --noEmit -p tsconfig.client.json
 
-      - name: Run Node and DSH tests
-        run: pnpm test:node && pnpm test:dsh
+      - name: Run Node, DSH, and OpenClaw tests
+        run: pnpm test:node && pnpm test:dsh && pnpm test:openclaw
 
       - name: Download prebuilt native artifacts
         uses: actions/download-artifact@v4

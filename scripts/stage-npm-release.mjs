@@ -252,6 +252,23 @@ function verifyTarballs(staged, version) {
     assert.equal(manifest.version, version)
     assert.ok(manifest.dependencies?.[staged.core.name], `Missing dependency on ${staged.core.name}`)
   }
+
+  if (staged.openclaw.tarball) {
+    const entries = listTarEntries(staged.openclaw.tarball)
+    for (const required of [
+      'package/dist/index.js',
+      'package/openclaw.plugin.json',
+      'package/package.json',
+      'package/LICENSE',
+    ]) {
+      assert.ok(entries.includes(required), `${staged.openclaw.tarball} missing ${required}`)
+    }
+    const rawPkg = readTarEntryText(staged.openclaw.tarball, 'package/package.json')
+    assert.ok(!rawPkg.includes('workspace:'), `${staged.openclaw.tarball} still contains "workspace:"`)
+    const manifest = JSON.parse(rawPkg)
+    assert.equal(manifest.version, version)
+    assert.ok(manifest.dependencies?.[staged.core.name], `Missing dependency on ${staged.core.name}`)
+  }
 }
 
 function runIsolatedSmokeTest(staged, tarballsDir) {
@@ -330,10 +347,12 @@ function main() {
   const repoRoot = resolve(here, '..')
   const coreSrcDir = join(repoRoot, 'packages', 'morphize-node')
   const dshSrcDir = join(repoRoot, 'packages', 'dsh-plugin')
+  const openclawSrcDir = join(repoRoot, 'packages', 'openclaw-plugin')
   const rootLicense = join(repoRoot, 'LICENSE')
 
   const coreOrigPkg = readJson(join(coreSrcDir, 'package.json'))
   const dshOrigPkg = readJson(join(dshSrcDir, 'package.json'))
+  const openclawOrigPkg = readJson(join(openclawSrcDir, 'package.json'))
 
   const version = opts.version ?? coreOrigPkg.version
   if (!SEMVER_RE.test(version)) {
@@ -343,13 +362,21 @@ function main() {
   const origCoreName = coreOrigPkg.name
   const coreName = rewriteScopedName(origCoreName, opts.scope)
   const dshName = rewriteScopedName(dshOrigPkg.name, opts.scope)
-  const dshCoreDepRange = version.includes('-') ? version : `^${version}`
+  const openclawName = rewriteScopedName(openclawOrigPkg.name, opts.scope)
+  const coreDepRange = version.includes('-') ? version : `^${version}`
 
   const dshEntry = join(dshSrcDir, 'lib', 'index.js')
   const dshClient = join(dshSrcDir, 'lib', 'client.js')
   if (!existsSync(dshEntry) || !existsSync(dshClient)) {
     throw new Error(
       `Missing built @morphize/dsh outputs (${dshEntry} / ${dshClient}). Run "pnpm build" first.`,
+    )
+  }
+  const openclawEntry = join(openclawSrcDir, 'dist', 'index.js')
+  const openclawManifest = join(openclawSrcDir, 'openclaw.plugin.json')
+  if (!existsSync(openclawEntry) || !existsSync(openclawManifest)) {
+    throw new Error(
+      `Missing built @morphize/openclaw outputs (${openclawEntry} / ${openclawManifest}). Run "pnpm build" first.`,
     )
   }
 
@@ -360,18 +387,22 @@ function main() {
   const platformsOutDir = join(outDir, 'platforms')
   const coreOutDir = join(outDir, 'core')
   const dshOutDir = join(outDir, 'dsh')
+  const openclawOutDir = join(outDir, 'openclaw')
   const tarballsDir = join(outDir, 'tarballs')
   mkdirSync(platformsOutDir, { recursive: true })
   mkdirSync(coreOutDir, { recursive: true })
   mkdirSync(dshOutDir, { recursive: true })
+  mkdirSync(openclawOutDir, { recursive: true })
 
   const staged = {
     version,
     coreName,
     dshName,
+    openclawName,
     platforms: [],
     core: { name: coreName, dir: coreOutDir, tarball: null },
     dsh: { name: dshName, dir: dshOutDir, tarball: null },
+    openclaw: { name: openclawName, dir: openclawOutDir, tarball: null },
     publishOrder: [],
   }
 
@@ -452,7 +483,7 @@ function main() {
 
   const dshDependencies = { ...(dshOrigPkg.dependencies ?? {}) }
   delete dshDependencies[origCoreName]
-  dshDependencies[coreName] = dshCoreDepRange
+  dshDependencies[coreName] = coreDepRange
 
   const sortedDeps = Object.fromEntries(
     Object.entries(dshDependencies).sort(([a], [b]) => a.localeCompare(b)),
@@ -477,6 +508,43 @@ function main() {
   }
   writeJson(join(dshOutDir, 'package.json'), dshPkg)
 
+  // 4. Stage @morphize/openclaw (resolve workspace:* -> published version)
+  for (const entry of ['dist', 'openclaw.plugin.json', 'README.md']) {
+    cpSync(join(openclawSrcDir, entry), join(openclawOutDir, entry), { recursive: true })
+  }
+  cpSync(
+    existsSync(join(openclawSrcDir, 'LICENSE')) ? join(openclawSrcDir, 'LICENSE') : rootLicense,
+    join(openclawOutDir, 'LICENSE'),
+  )
+
+  const openclawDeps = { ...(openclawOrigPkg.dependencies ?? {}) }
+  delete openclawDeps[origCoreName]
+  openclawDeps[coreName] = coreDepRange
+
+  const sortedOpenclawDeps = Object.fromEntries(
+    Object.entries(openclawDeps).sort(([a], [b]) => a.localeCompare(b)),
+  )
+
+  const openclawPkg = {
+    name: openclawName,
+    version,
+    description: openclawOrigPkg.description,
+    type: openclawOrigPkg.type,
+    main: openclawOrigPkg.main,
+    types: openclawOrigPkg.types,
+    exports: openclawOrigPkg.exports,
+    files: openclawOrigPkg.files,
+    publishConfig: { access: 'public' },
+    license: openclawOrigPkg.license ?? 'MIT',
+    repository: openclawOrigPkg.repository,
+    keywords: openclawOrigPkg.keywords,
+    openclaw: openclawOrigPkg.openclaw,
+    dependencies: sortedOpenclawDeps,
+    peerDependencies: openclawOrigPkg.peerDependencies,
+    peerDependenciesMeta: openclawOrigPkg.peerDependenciesMeta,
+  }
+  writeJson(join(openclawOutDir, 'package.json'), openclawPkg)
+
   if (opts.pack) {
     mkdirSync(tarballsDir, { recursive: true })
     for (const plat of staged.platforms) {
@@ -484,8 +552,9 @@ function main() {
     }
     staged.core.tarball = packPackage(staged.core.dir, tarballsDir)
     staged.dsh.tarball = packPackage(staged.dsh.dir, tarballsDir)
+    staged.openclaw.tarball = packPackage(staged.openclaw.dir, tarballsDir)
     verifyTarballs(staged, version)
-    console.log(`Packed and verified ${staged.platforms.length + 2} tarballs in ${tarballsDir}`)
+    console.log(`Packed and verified ${staged.platforms.length + 3} tarballs in ${tarballsDir}`)
   }
 
   if (opts.verifyLocal) {
@@ -497,6 +566,7 @@ function main() {
     ...staged.platforms.map((p) => ({ kind: 'platform', triplet: p.triplet, name: p.name, dir: p.dir, tarball: p.tarball })),
     { kind: 'core', name: staged.core.name, dir: staged.core.dir, tarball: staged.core.tarball },
     { kind: 'dsh', name: staged.dsh.name, dir: staged.dsh.dir, tarball: staged.dsh.tarball },
+    { kind: 'openclaw', name: staged.openclaw.name, dir: staged.openclaw.dir, tarball: staged.openclaw.tarball },
   ]
 
   writeJson(join(outDir, 'manifest.json'), staged)

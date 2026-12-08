@@ -15,31 +15,67 @@ Instead of feeding an ever-growing transcript into the model, Morphize splits re
 - **Memory (`morphize-memory`)** — Persists and retrieves across sessions:
   - **Archive**: Once raw observations are absorbed into **Mind**, the model retires them from the active prompt window. Retired entries remain stored in SQLite with full-text search (English and CJK) for on-demand `recall`.
 
-## Getting Started (From Source)
+## Quick Start
 
-> Note: `@morphize/core` and `@morphize/dsh` are not yet published to npm; build directly from source below.
+Prebuilt native bindings for `@morphize/core` are published to npm across 5 platforms (`darwin-arm64`, `darwin-x64`, `linux-x64-gnu`, `linux-arm64-gnu`, `win32-x64-msvc`) — no Rust toolchain needed.
 
-### Prerequisites
-
-- **Rust** `>= 1.80`
-- **Node.js** `>= 20`
-- **pnpm** `10.x`
-
-### 1. Clone & Build
+### 1. Use with DeepSeek Harness (`@morphize/dsh`)
 
 ```bash
-git clone https://github.com/morphz-ai/morphize.git
-cd morphize
-pnpm install
-pnpm build
+dsh plugin --profile web add @morphize/dsh
 ```
 
-### 2. Run the Node.js Quick Example
+Ensure `"@morphize/dsh"` is included in `dsh.profile.bundles` in that profile's `package.json`:
 
-Save as `example.mjs` at the repository root and run `node example.mjs`:
+```json
+{
+  "dsh": {
+    "profile": {
+      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@morphize/dsh"]
+    }
+  }
+}
+```
+
+`@morphize/dsh` wires both components into DeepSeek Harness:
+
+- Injects `context_tx` and `recall`, tracks token pressure, and enforces clean compaction at critical limits.
+- Lets you control active limits per session via the composer control or `/memory` (`status`, `auto`, `64k`, ...).
+- Adds a right-sidebar **Context** panel with Mind frames (`protected` filtering & interactive force-directed graph), Inbox weights, FTS5 Archive search, and an S-Expression reader.
+
+### 2. Use with OpenClaw (`@morphize/openclaw`)
+
+```bash
+openclaw plugins install @morphize/openclaw
+```
+
+Enable `"morphize"` as the active `contextEngine` slot in `openclaw.json`:
+
+```json
+{
+  "plugins": {
+    "slots": {
+      "contextEngine": "morphize"
+    },
+    "entries": {
+      "morphize": {
+        "enabled": true
+      }
+    }
+  }
+}
+```
+
+`@morphize/openclaw` implements OpenClaw's full `ContextEngine` lifecycle (`bootstrap`, `ingest`, `ingestBatch`, `assemble`, `afterTurn`, `compact` with `ownsCompaction: true`), registers `context_tx` and `recall`, gates physical tools on critical pressure via `before_tool_call`, and adds `/morphize` (`status`, `64k`, `auto`, `inspect`, `recall`).
+
+### 3. Use directly in Node.js (`@morphize/core`)
+
+```bash
+npm install @morphize/core
+```
 
 ```js
-import { MorphizeEngine } from './packages/morphize-node/index.mjs'
+import { MorphizeEngine } from '@morphize/core'
 
 const engine = await MorphizeEngine.open('./context.db')
 await engine.ensureContext('session-1')
@@ -58,7 +94,7 @@ await engine.ingestObservations('session-1', [
 // 2. Distill into Mind and retire the raw observation
 await engine.applyContextTx(
   'session-1',
-  '(context-tx (base-version 0) (reason "capture policy") (derive f1 (from @e1) (fact "Apollo requires RBAC + instant rollback")) (retire @e1))',
+  '(context-tx (base-version 0) (reason "capture policy") (derive f1 (from @e1) (fact "Apollo requires RBAC + instant rollback")) (protect f1) (retire @e1))',
 )
 
 // 3. Project the bounded prompt context & search Archive when needed
@@ -70,31 +106,16 @@ console.log(hits.hits)
 await engine.close()
 ```
 
-### 3. Load `@morphize/dsh` into DeepSeek Harness
+## Build from Source
 
-Link the built plugin package into a DSH profile (e.g. `web`):
+Requires **Rust >= 1.80**, **Node.js >= 20**, and **pnpm 10.x**:
 
 ```bash
-dsh plugin --profile web add /path/to/morphize/packages/dsh-plugin
+git clone https://github.com/morphz-ai/morphize.git
+cd morphize
+pnpm install
+pnpm build
 ```
-
-Make sure `"@morphize/dsh"` is included in `dsh.profile.bundles` in that profile's `package.json`:
-
-```json
-{
-  "dsh": {
-    "profile": {
-      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@morphize/dsh"]
-    }
-  }
-}
-```
-
-`@morphize/dsh` wires both components together inside DeepSeek Harness:
-
-- Injects `context_tx` and `recall`, tracks token pressure, and enforces clean compaction at critical limits.
-- Lets you control active limits per session via the composer control or `/memory` (`status`, `auto`, `64k`, ...).
-- Adds a right-sidebar **Context** panel with Mind frames (`protected` filtering & interactive force-directed graph), Inbox weights, FTS5 Archive search, and an S-Expression reader.
 
 ## Packages
 
@@ -104,14 +125,16 @@ Make sure `"@morphize/dsh"` is included in `dsh.profile.bundles` in that profile
 | [`crates/morphize-memory`](./crates/morphize-memory) | SQLite persistence, observation ingestion, and CJK/English FTS5 `recall` backend |
 | [`packages/morphize-node`](./packages/morphize-node) | `@morphize/core` N-API native Node.js bindings over `MorphizeEngine` |
 | [`packages/dsh-plugin`](./packages/dsh-plugin) | `@morphize/dsh` DeepSeek Harness plugin and Web UI Context Panel |
+| [`packages/openclaw-plugin`](./packages/openclaw-plugin) | `@morphize/openclaw` OpenClaw `ContextEngine` plugin and `/morphize` command |
 
 ## Running Tests
 
 ```bash
-pnpm test        # Full suite: Rust + @morphize/core + @morphize/dsh
-pnpm test:rust   # Cargo workspace tests
-pnpm test:node   # @morphize/core native binding tests
-pnpm test:dsh    # @morphize/dsh runtime, HTTP/SSE, and client bundle tests
+pnpm test          # Full suite: Rust + @morphize/core + @morphize/dsh + @morphize/openclaw
+pnpm test:rust     # Cargo workspace tests
+pnpm test:node     # @morphize/core native binding tests
+pnpm test:dsh      # @morphize/dsh runtime, HTTP/SSE, and client bundle tests
+pnpm test:openclaw # @morphize/openclaw ContextEngine lifecycle, gate, and command tests
 ```
 
 ## Releasing / Prebuilt Binaries
@@ -131,7 +154,7 @@ pnpm build
 pnpm stage:release:local
 ```
 
-Automated builds and publishing are configured in [`.github/workflows/release.yml`](./.github/workflows/release.yml). Run a manual `workflow_dispatch` with `dry_run=true` first to validate all 5 targets, or push a `vX.Y.Z` tag (with the `NPM_TOKEN` repository secret set) to publish `@morphize/core-*`, `@morphize/core`, and `@morphize/dsh` to npm and attach release tarballs to a GitHub Release.
+Automated builds and publishing are configured in [`.github/workflows/release.yml`](./.github/workflows/release.yml).
 
 ## License
 

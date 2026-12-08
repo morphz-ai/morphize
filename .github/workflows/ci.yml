@@ -43,5 +43,5 @@ jobs:
       - name: Type-check plugin client
         run: pnpm --filter @morphize/dsh exec tsc --noEmit -p tsconfig.client.json
 
-      - name: Run Node and DSH integration tests
-        run: pnpm test:node && pnpm test:dsh
+      - name: Run Node, DSH, and OpenClaw integration tests
+        run: pnpm test:node && pnpm test:dsh && pnpm test:openclaw

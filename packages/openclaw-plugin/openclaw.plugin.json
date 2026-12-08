@@ -1,0 +1,95 @@
+{
+  "id": "morphize",
+  "name": "Morphize Structured Context Engine",
+  "description": "Structured Context (MVCC context_tx, Inbox/Mind, pressure gate) and persistent FTS5 Memory (recall) for OpenClaw",
+  "kind": "context-engine",
+  "activation": {
+    "onStartup": true
+  },
+  "commandAliases": [
+    {
+      "name": "morphize",
+      "kind": "runtime-slash"
+    }
+  ],
+  "contracts": {
+    "tools": [
+      "context_tx",
+      "recall"
+    ]
+  },
+  "toolMetadata": {
+    "context_tx": {
+      "profiles": ["coding", "messaging", "full"],
+      "replaySafe": false
+    },
+    "recall": {
+      "profiles": ["coding", "messaging", "full"],
+      "replaySafe": true
+    }
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "dbPath": {
+        "type": "string",
+        "description": "Path to the SQLite database file (defaults to $OPENCLAW_STATE_DIR/morphize.db or ~/.openclaw/morphize.db)."
+      },
+      "tokenBudget": {
+        "type": "integer",
+        "minimum": 2048,
+        "maximum": 2000000,
+        "description": "Optional default active context hard token budget override."
+      },
+      "softTokenLimit": {
+        "type": "integer",
+        "minimum": 1024,
+        "maximum": 2000000,
+        "description": "Optional soft token threshold (notice/warning guidance)."
+      },
+      "maintenanceReserveTokens": {
+        "type": "integer",
+        "minimum": 512,
+        "maximum": 500000,
+        "description": "Tokens reserved before hitting critical pressure gate."
+      },
+      "inboxLimit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "default": 40,
+        "description": "Maximum number of active Inbox observations projected in Context."
+      },
+      "inboxTokenBudget": {
+        "type": "integer",
+        "minimum": 256,
+        "maximum": 500000,
+        "description": "Optional token budget cap dedicated to the Inbox window."
+      },
+      "inboxCharBudget": {
+        "type": "integer",
+        "minimum": 1024,
+        "maximum": 2000000,
+        "description": "Optional character budget cap dedicated to the Inbox window."
+      },
+      "maxMaintenanceTxPerTurn": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 32,
+        "default": 6,
+        "description": "Fuse cap on critical-pressure context_tx turns before releasing tool gate."
+      },
+      "skipHeartbeat": {
+        "type": "boolean",
+        "default": true,
+        "description": "Skip ingesting OpenClaw heartbeat turns into Inbox."
+      },
+      "includeCurrentTurnMessages": {
+        "type": "boolean",
+        "default": true,
+        "description": "Keep current-turn raw messages right after the Morphize snapshot during assemble()."
+      }
+    }
+  }
+}
