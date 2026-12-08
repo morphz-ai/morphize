@@ -2,7 +2,7 @@
 
 [简体中文](./README.zh-CN.md)
 
-**Morphize** is a cross-host **Structured Context Engine** that turns append-only linear chat history into a transactional, bounded, and auditable context runtime.
+**Morphize** is a **Structured Context Engine for AI Agents** that turns append-only linear chat history into a transactional, bounded, and auditable context runtime.
 
 Instead of treating LLM context as an ever-growing transcript or bolting on an opaque external RAG "memory plugin", Morphize models the active prompt window itself as a transactional **`ContextDB`** (`Mind` AST + `Inbox` observations + MVCC `context_tx` + lossless FTS5 `Archive`).
 
