@@ -40,7 +40,7 @@ Ensure `"@morphize/dsh"` is included in `dsh.profile.bundles` in that profile's 
 `@morphize/dsh` wires both components into DeepSeek Harness:
 
 - Injects `context_tx` and `recall`, tracks token pressure, and enforces clean compaction at critical limits.
-- Lets you control active limits per session via the composer control or `/memory` (`status`, `auto`, `64k`, ...).
+- Lets you control active limits per session via the composer control or `/context` (`status`, `auto`, `64k`, ...).
 - Adds a right-sidebar **Context** panel with Mind frames (`protected` filtering & interactive force-directed graph), Inbox weights, FTS5 Archive search, and an S-Expression reader.
 
 ### 2. Use with OpenClaw (`@morphize/openclaw`)

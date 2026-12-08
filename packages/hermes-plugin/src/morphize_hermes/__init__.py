@@ -16,7 +16,7 @@ from .memory_provider import MorphizeMemoryProvider
 ContextEngine = MorphizeContextEngine
 MemoryProvider = MorphizeMemoryProvider
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "ContextEngine",

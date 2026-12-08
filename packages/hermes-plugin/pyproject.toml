@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "morphize-hermes"
-version = "0.1.0"
+version = "0.1.1"
 description = "Structured ContextEngine and persistent FTS5 MemoryProvider plugin for Nous Research Hermes Agent"
 readme = "README.md"
 license = { text = "MIT" }

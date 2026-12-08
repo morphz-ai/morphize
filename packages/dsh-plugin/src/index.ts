@@ -982,14 +982,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     )
   })
 
-  // 6. Optional /memory slash command for controlling per-session working memory limit.
+  // 6. Optional /context slash command for controlling per-session active context hard limit.
   ctx.inject(['commands'], (cmdCtx) => {
     cmdCtx.effect(
       () =>
         cmdCtx.commands.register({
-          definitionId: '@morphize/dsh:memory' as CommandDefinitionId,
-          name: 'memory',
-          description: 'Inspect or configure Morphize active context hard limit (e.g. /memory 64k, /memory auto)',
+          definitionId: '@morphize/dsh:context' as CommandDefinitionId,
+          name: 'context',
+          description: 'Inspect or configure Morphize active context hard limit (e.g. /context 64k, /context auto)',
           input: { hint: '[status | auto | 32k | 64k | 128k | 256k | 512k]' },
           handler: async (invocation: CommandInvocation): Promise<CommandResult> => {
             const sessionId = invocation.agent.session.id
@@ -1022,7 +1022,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
             if (parsed === null) {
               return {
                 kind: 'error',
-                text: `Invalid memory limit "${arg}". Usage: /memory [status | auto | reset | 32k | 64k | 128k | 256k | 512k | <tokens>]`,
+                text: `Invalid context limit "${arg}". Usage: /context [status | auto | reset | 32k | 64k | 128k | 256k | 512k | <tokens>]`,
               }
             }
             await engine.setHardTokenLimit(sessionId, parsed)
@@ -1037,7 +1037,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
             }
           },
         }),
-      'morphize: /memory command',
+      'morphize: /context command',
     )
   })
 }

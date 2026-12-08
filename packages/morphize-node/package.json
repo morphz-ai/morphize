@@ -1,6 +1,6 @@
 {
   "name": "@morphize/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Node.js native bindings for the Morphize structured context engine",
   "type": "module",
   "main": "index.mjs",

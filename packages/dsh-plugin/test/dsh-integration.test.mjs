@@ -1146,37 +1146,37 @@ test('@morphize/dsh HTTP API + SSE endpoints support state, keyset observations,
   }
 })
 
-test('@morphize/dsh registers /memory command supporting status, presets, auto reset, and validation', async () => {
+test('@morphize/dsh registers /context command supporting status, presets, auto reset, and validation', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'morphize-dsh-cmd-'))
   let harness
   try {
     harness = await bootTestHarnessWithUiHost(dir, () => ({ text: 'ok' }))
     const { ctx, registeredCommands } = harness
-    const memoryCmd = registeredCommands.get('memory')
-    assert.ok(memoryCmd)
+    const contextCmd = registeredCommands.get('context')
+    assert.ok(contextCmd)
 
     const handle = await ctx.agents.create({
-      sessionId: 'sess-memory-cmd',
+      sessionId: 'sess-context-cmd',
       agentOptions: { provider: 'mock', model: 'mock-model' },
     })
 
     const invocationBase = { agent: handle.agent }
 
-    const res32k = await memoryCmd.handler({ ...invocationBase, rawInput: '32k' })
+    const res32k = await contextCmd.handler({ ...invocationBase, rawInput: '32k' })
     assert.equal(res32k.kind, 'success')
     assert.match(res32k.text, /32,000 tokens/)
 
-    const resStatus = await memoryCmd.handler({ ...invocationBase, rawInput: '' })
+    const resStatus = await contextCmd.handler({ ...invocationBase, rawInput: '' })
     assert.equal(resStatus.kind, 'success')
     assert.match(resStatus.text, /32,000 \(session override\)/)
 
-    const resAuto = await memoryCmd.handler({ ...invocationBase, rawInput: 'auto' })
+    const resAuto = await contextCmd.handler({ ...invocationBase, rawInput: 'auto' })
     assert.equal(resAuto.kind, 'success')
     assert.match(resAuto.text, /reset to Auto/)
 
-    const resInvalid = await memoryCmd.handler({ ...invocationBase, rawInput: '100' })
+    const resInvalid = await contextCmd.handler({ ...invocationBase, rawInput: '100' })
     assert.equal(resInvalid.kind, 'error')
-    assert.match(resInvalid.text, /Invalid memory limit/)
+    assert.match(resInvalid.text, /Invalid context limit/)
 
     await handle.dispose()
     await ctx.fiber.dispose()

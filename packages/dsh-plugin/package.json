@@ -1,6 +1,6 @@
 {
   "name": "@morphize/dsh",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Structured context engine plugin for DeepSeek Harness",
   "type": "module",
   "main": "lib/index.js",

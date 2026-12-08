@@ -40,7 +40,7 @@ dsh plugin --profile web add @morphize/dsh
 加载后，`@morphize/dsh` 将同时接入 Context 与 Memory 能力：
 
 - 注入 `context_tx` 与 `recall` 工具，实时评估上下文压力并在临界状态下保护工具边界。
-- 支持通过界面上限控件或 `/memory` 命令（`status`、`auto`、`64k` 等）按会话调节活跃上下文上限。
+- 支持通过界面上限控件或 `/context` 命令（`status`、`auto`、`64k` 等）按会话调节活跃上下文上限。
 - 在右侧栏提供 **Context** 面板，集成 Mind 列表（支持 `受保护` 标签与筛选）、力导向关系图谱、Inbox 观测流、FTS5 归档检索以及可折叠语法着色 S-Expr 阅读器。
 
 ### 2. 在 OpenClaw 中安装（`@morphize/openclaw`）

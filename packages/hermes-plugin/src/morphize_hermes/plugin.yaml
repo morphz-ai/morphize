@@ -1,5 +1,5 @@
 name: morphize
-version: "0.1.0"
+version: "0.1.1"
 description: "Morphize Structured Context (MVCC context_tx + critical pressure gate) and persistent FTS5 Memory (recall) for Hermes Agent."
 author: "Morphize Contributors"
 provides_hooks:

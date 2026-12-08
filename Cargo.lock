@@ -842,7 +842,7 @@ dependencies = [
 
 [[package]]
 name = "morphize-context"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -858,7 +858,7 @@ dependencies = [
 
 [[package]]
 name = "morphize-memory"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "icu_segmenter",
@@ -875,7 +875,7 @@ dependencies = [
 
 [[package]]
 name = "morphize-node"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "morphize-context",
  "morphize-memory",

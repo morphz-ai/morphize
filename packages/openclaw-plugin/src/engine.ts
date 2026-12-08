@@ -60,7 +60,7 @@ export class MorphizeOpenClawEngine implements ContextEngine {
   readonly info: ContextEngineInfo = {
     id: 'morphize',
     name: 'Morphize Structured Context Engine',
-    version: '0.1.0',
+    version: '0.1.1',
     ownsCompaction: true,
     acceptedHostParams: ['sessionKey'],
   }
