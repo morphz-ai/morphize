@@ -9,3 +9,11 @@ lib/
 *.db-wal
 *.db-shm
 .DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+wheels/
+*.so
+*.pyd

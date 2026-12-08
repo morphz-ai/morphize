@@ -45,3 +45,36 @@ jobs:
 
       - name: Run Node, DSH, and OpenClaw integration tests
         run: pnpm test:node && pnpm test:dsh && pnpm test:openclaw
+
+  test-python:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python build and test dependencies
+        run: |
+          python -m venv packages/morphize-py/.venv
+          packages/morphize-py/.venv/bin/python -m pip install --upgrade pip maturin pytest setuptools
+
+      - name: Build morphize-py native extension
+        run: |
+          cd packages/morphize-py
+          env -u CONDA_PREFIX VIRTUAL_ENV="$PWD/.venv" .venv/bin/maturin develop
+          .venv/bin/python -m pip install --no-build-isolation --no-deps -e ../hermes-plugin
+
+      - name: Run Python and Hermes plugin tests
+        run: packages/morphize-py/.venv/bin/pytest -v packages/morphize-py/tests packages/hermes-plugin/tests

@@ -106,6 +106,29 @@ console.log(hits.hits)
 await engine.close()
 ```
 
+> 注：Python 原生绑定（`morphize`）与 Hermes 插件（`morphize-hermes`）暂未发布至 PyPI，可通过下方源码命令一键编译安装：
+
+### 4. 在 Hermes Agent 中安装（`morphize` + `morphize-hermes`）
+
+```bash
+# 从源码编译 Python 绑定并安装 Hermes 双组件插件
+cd morphize
+uv venv .venv && uv pip install --python .venv/bin/python maturin
+.venv/bin/pip install --no-build-isolation ./packages/morphize-py
+.venv/bin/pip install --no-deps ./packages/hermes-plugin
+.venv/bin/morphize-hermes install
+```
+
+在 `$HERMES_HOME/config.yaml` 中同时启用 Morphize 的 Context 与 Memory 插槽：
+
+```yaml
+context:
+  engine: morphize
+
+memory:
+  provider: morphize
+```
+
 ## 从源码构建
 
 需要 **Rust >= 1.80**、**Node.js >= 20** 与 **pnpm 10.x**：
@@ -126,6 +149,8 @@ pnpm build
 | [`packages/morphize-node`](./packages/morphize-node) | `MorphizeEngine` 的 N-API Node.js 原生绑定包（`@morphize/core`） |
 | [`packages/dsh-plugin`](./packages/dsh-plugin) | DeepSeek Harness 插件与上下文面板（`@morphize/dsh`） |
 | [`packages/openclaw-plugin`](./packages/openclaw-plugin) | OpenClaw `ContextEngine` 插件与 `/morphize` 命令（`@morphize/openclaw`） |
+| [`packages/morphize-py`](./packages/morphize-py) | 基于 PyO3 + maturin 的 Python 原生绑定（`morphize`） |
+| [`packages/hermes-plugin`](./packages/hermes-plugin) | Hermes Agent 双组件插件：`ContextEngine` + `MemoryProvider`（`morphize-hermes`） |
 
 ## 运行测试
 

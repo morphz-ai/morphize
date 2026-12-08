@@ -5,6 +5,9 @@ members = [
     "crates/morphize-memory",
     "packages/morphize-node",
 ]
+exclude = [
+    "packages/morphize-py",
+]
 
 [workspace.package]
 version = "0.1.0"

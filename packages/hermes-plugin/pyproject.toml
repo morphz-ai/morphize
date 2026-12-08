@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "morphize-hermes"
+version = "0.1.0"
+description = "Structured ContextEngine and persistent FTS5 MemoryProvider plugin for Nous Research Hermes Agent"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+keywords = ["hermes-agent", "ai-agents", "context-engine", "memory-provider", "morphize"]
+dependencies = [
+  "morphize>=0.1.0",
+]
+
+[project.scripts]
+morphize-hermes = "morphize_hermes.cli:main"
+
+[project.entry-points."hermes_agent.memory_providers"]
+morphize = "morphize_hermes:register_memory"
+
+[project.urls]
+Homepage = "https://github.com/morphz-ai/morphize"
+Repository = "https://github.com/morphz-ai/morphize"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+morphize_hermes = ["plugin.yaml", "py.typed"]

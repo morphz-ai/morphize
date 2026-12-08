@@ -106,6 +106,29 @@ console.log(hits.hits)
 await engine.close()
 ```
 
+`morphize-py` (Python) and `morphize-hermes` can be built directly from source (not yet published to PyPI):
+
+### 4. Use with Hermes Agent (`morphize` + `morphize-hermes`)
+
+```bash
+# Build Python bindings & install the Hermes ContextEngine + MemoryProvider plugin from source
+cd morphize
+uv venv .venv && uv pip install --python .venv/bin/python maturin
+.venv/bin/pip install --no-build-isolation ./packages/morphize-py
+.venv/bin/pip install --no-deps ./packages/hermes-plugin
+.venv/bin/morphize-hermes install
+```
+
+Enable both Morphize components in `$HERMES_HOME/config.yaml`:
+
+```yaml
+context:
+  engine: morphize
+
+memory:
+  provider: morphize
+```
+
 ## Build from Source
 
 Requires **Rust >= 1.80**, **Node.js >= 20**, and **pnpm 10.x**:
@@ -126,6 +149,8 @@ pnpm build
 | [`packages/morphize-node`](./packages/morphize-node) | `@morphize/core` N-API native Node.js bindings over `MorphizeEngine` |
 | [`packages/dsh-plugin`](./packages/dsh-plugin) | `@morphize/dsh` DeepSeek Harness plugin and Web UI Context Panel |
 | [`packages/openclaw-plugin`](./packages/openclaw-plugin) | `@morphize/openclaw` OpenClaw `ContextEngine` plugin and `/morphize` command |
+| [`packages/morphize-py`](./packages/morphize-py) | `morphize` PyO3 + maturin Python native bindings over `MorphizeEngine` |
+| [`packages/hermes-plugin`](./packages/hermes-plugin) | `morphize-hermes` Hermes Agent `ContextEngine` & `MemoryProvider` plugin |
 
 ## Running Tests
 
