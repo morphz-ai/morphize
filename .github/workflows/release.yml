@@ -17,20 +17,60 @@ on:
         default: true
 
 jobs:
+  build-darwin:
+    name: Build (darwin-arm64 & darwin-x64)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Build morphize-node (aarch64-apple-darwin)
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '11.0'
+        run: cargo build -p morphize-node --release --target aarch64-apple-darwin
+
+      - name: Collect native addon (darwin-arm64)
+        run: node packages/morphize-node/scripts/copy-native.mjs --release --target aarch64-apple-darwin --triplet darwin-arm64 --out-dir artifacts/darwin-arm64
+
+      - name: Upload native artifact (darwin-arm64)
+        uses: actions/upload-artifact@v7
+        with:
+          name: morphize-native-darwin-arm64
+          path: artifacts/darwin-arm64/morphize_node.darwin-arm64.node
+          if-no-files-found: error
+
+      - name: Build morphize-node (x86_64-apple-darwin)
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '11.0'
+        run: cargo build -p morphize-node --release --target x86_64-apple-darwin
+
+      - name: Collect native addon (darwin-x64)
+        run: node packages/morphize-node/scripts/copy-native.mjs --release --target x86_64-apple-darwin --triplet darwin-x64 --out-dir artifacts/darwin-x64
+
+      - name: Upload native artifact (darwin-x64)
+        uses: actions/upload-artifact@v7
+        with:
+          name: morphize-native-darwin-x64
+          path: artifacts/darwin-x64/morphize_node.darwin-x64.node
+          if-no-files-found: error
+
   build-native:
     name: Build (${{ matrix.triplet }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - triplet: darwin-arm64
-            os: macos-15
-            target: aarch64-apple-darwin
-            deployment_target: '11.0'
-          - triplet: darwin-x64
-            os: macos-15
-            target: x86_64-apple-darwin
-            deployment_target: '11.0'
           - triplet: linux-x64-gnu
             os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
@@ -76,7 +116,7 @@ jobs:
 
   verify-and-publish:
     name: Verify, Stage & Publish
-    needs: build-native
+    needs: [build-darwin, build-native]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
