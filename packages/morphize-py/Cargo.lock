@@ -789,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "morphize-context"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -804,7 +804,7 @@ dependencies = [
 
 [[package]]
 name = "morphize-memory"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "icu_segmenter",
@@ -820,7 +820,7 @@ dependencies = [
 
 [[package]]
 name = "morphize-py"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "morphize-context",
  "morphize-memory",

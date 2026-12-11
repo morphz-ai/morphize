@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "morphize"
-version = "0.1.1"
+version = "0.1.2"
 description = "Python native bindings for the Morphize structured Context and Memory engine"
 readme = "README.md"
 license = { text = "MIT" }

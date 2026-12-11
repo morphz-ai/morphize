@@ -759,7 +759,13 @@ test('@morphize/dsh executes multi-batch maintenance cleanly without synthetic c
   }
 })
 
-async function bootTestHarnessWithUiHost(dir, scriptFn, pluginConfig = {}, modelInfo = {}) {
+async function bootTestHarnessWithUiHost(
+  dir,
+  scriptFn,
+  pluginConfig = {},
+  modelInfo = {},
+  hostOptions = {},
+) {
   const ctx = new Context()
   const dbPath = join(dir, 'morphize.db')
   const adapter = new MockScriptedAdapter(scriptFn, modelInfo)
@@ -790,6 +796,15 @@ async function bootTestHarnessWithUiHost(dir, scriptFn, pluginConfig = {}, model
       }
     },
   })
+
+  if (hostOptions.connection !== null) {
+    ctx.provide(
+      'connection',
+      hostOptions.connection ?? {
+        requestRejection: () => undefined,
+      },
+    )
+  }
 
   ctx.provide('commands', {
     register(def) {
@@ -1343,6 +1358,164 @@ test('@morphize/dsh resolves 256K model contextWindow on cold state read without
       await harness.ctx.fiber.dispose().catch(() => {})
     }
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('@morphize/dsh enforces DSH host HTTP admission via peer, connection.requestRejection, connection.admit, and fails closed', async () => {
+  // 1. connection.requestRejection rejects 401/403 across GET, SSE, and POST without mutating state.
+  {
+    const dir = mkdtempSync(join(tmpdir(), 'morphize-dsh-auth-rej-'))
+    let harness
+    let server
+    let rejectionStatus = 403
+    try {
+      harness = await bootTestHarnessWithUiHost(
+        dir,
+        () => ({ text: 'ok' }),
+        {},
+        {},
+        {
+          connection: {
+            requestRejection: () => rejectionStatus,
+          },
+        },
+      )
+      const { ctx, registeredRoutes } = harness
+      const morphizeRoute = registeredRoutes[0]
+      await ctx.agents.create({
+        sessionId: 'sess-auth-rej',
+        agentOptions: { provider: 'mock', model: 'mock-model' },
+      })
+
+      let currentPeer = undefined
+      server = createServer(async (req, res) => {
+        await morphizeRoute.handler(req, res, currentPeer)
+      })
+      await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+      const baseUrl = `http://127.0.0.1:${server.address().port}`
+
+      const stateRes = await fetch(`${baseUrl}/api/morphize/state?sessionId=sess-auth-rej`)
+      assert.equal(stateRes.status, 403)
+      assert.equal(await stateRes.text(), '')
+
+      const sseRes = await fetch(`${baseUrl}/api/morphize/events?sessionId=sess-auth-rej`)
+      assert.equal(sseRes.status, 403)
+      assert.equal(await sseRes.text(), '')
+
+      rejectionStatus = 401
+      const postRes = await fetch(`${baseUrl}/api/morphize/limit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: 'sess-auth-rej', hardTokenLimit: 32_000 }),
+      })
+      assert.equal(postRes.status, 401)
+      assert.equal(await postRes.text(), '')
+
+      // Passing an admitted Peer (DSH >= 0.2.3) bypasses re-admission and reads unchanged state.
+      currentPeer = { signal: { aborted: false } }
+      const allowedRes = await fetch(`${baseUrl}/api/morphize/state?sessionId=sess-auth-rej`)
+      assert.equal(allowedRes.status, 200)
+      const allowedState = await allowedRes.json()
+      assert.equal(allowedState.budget.sessionHardTokenLimit, null)
+
+      // Aborted Peer is rejected with 401.
+      currentPeer = { signal: { aborted: true } }
+      const abortedRes = await fetch(`${baseUrl}/api/morphize/state?sessionId=sess-auth-rej`)
+      assert.equal(abortedRes.status, 401)
+      assert.equal(await abortedRes.text(), '')
+    } finally {
+      if (server) {
+        await new Promise((resolveClose) => server.close(resolveClose))
+      }
+      if (harness) {
+        await harness.ctx.fiber.dispose().catch(() => {})
+      }
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  // 2. connection.admit fallback accepts valid peers and rejects denials.
+  {
+    const dir = mkdtempSync(join(tmpdir(), 'morphize-dsh-auth-admit-'))
+    let harness
+    let server
+    let admitResult = { rejection: 403 }
+    try {
+      harness = await bootTestHarnessWithUiHost(
+        dir,
+        () => ({ text: 'ok' }),
+        {},
+        {},
+        {
+          connection: {
+            admit: () => admitResult,
+          },
+        },
+      )
+      const { ctx, registeredRoutes } = harness
+      const morphizeRoute = registeredRoutes[0]
+      await ctx.agents.create({
+        sessionId: 'sess-auth-admit',
+        agentOptions: { provider: 'mock', model: 'mock-model' },
+      })
+
+      server = createServer(async (req, res) => {
+        await morphizeRoute.handler(req, res)
+      })
+      await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+      const baseUrl = `http://127.0.0.1:${server.address().port}`
+
+      const deniedRes = await fetch(`${baseUrl}/api/morphize/state?sessionId=sess-auth-admit`)
+      assert.equal(deniedRes.status, 403)
+      assert.equal(await deniedRes.text(), '')
+
+      admitResult = { peer: { signal: { aborted: false } } }
+      const okRes = await fetch(`${baseUrl}/api/morphize/state?sessionId=sess-auth-admit`)
+      assert.equal(okRes.status, 200)
+    } finally {
+      if (server) {
+        await new Promise((resolveClose) => server.close(resolveClose))
+      }
+      if (harness) {
+        await harness.ctx.fiber.dispose().catch(() => {})
+      }
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  // 3. Fail-closed (503) when neither peer nor connection service is available.
+  {
+    const dir = mkdtempSync(join(tmpdir(), 'morphize-dsh-auth-closed-'))
+    let harness
+    let server
+    try {
+      harness = await bootTestHarnessWithUiHost(
+        dir,
+        () => ({ text: 'ok' }),
+        {},
+        {},
+        { connection: null },
+      )
+      const { registeredRoutes } = harness
+      const morphizeRoute = registeredRoutes[0]
+      server = createServer(async (req, res) => {
+        await morphizeRoute.handler(req, res)
+      })
+      await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+      const baseUrl = `http://127.0.0.1:${server.address().port}`
+
+      const res = await fetch(`${baseUrl}/api/morphize/state?sessionId=sess-missing-conn`)
+      assert.equal(res.status, 503)
+      assert.equal(await res.text(), '')
+    } finally {
+      if (server) {
+        await new Promise((resolveClose) => server.close(resolveClose))
+      }
+      if (harness) {
+        await harness.ctx.fiber.dispose().catch(() => {})
+      }
+      rmSync(dir, { recursive: true, force: true })
+    }
   }
 })
 

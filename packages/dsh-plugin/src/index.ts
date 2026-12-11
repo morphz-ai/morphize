@@ -792,13 +792,59 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
 
   // 5. Optional WebServer HTTP + SSE API for DSH Web Memory UI.
   ctx.inject(['webServer'], (webCtx) => {
+    interface DshConnectionAdmission {
+      requestRejection?: (request: IncomingMessage) => number | undefined
+      admit?: (
+        request: IncomingMessage,
+      ) => { peer?: { signal?: { aborted?: boolean } }; rejection?: number } | undefined
+    }
+
+    const resolveHttpRejectionStatus = (
+      req: IncomingMessage,
+      admittedPeer: unknown,
+    ): number | null => {
+      // 1. DSH >= 0.2.3 enforces `auth: 'required'` on webServer and passes the admitted Peer.
+      if (admittedPeer !== undefined && admittedPeer !== null) {
+        const signal = (admittedPeer as { signal?: { aborted?: boolean } }).signal
+        return signal?.aborted ? 401 : null
+      }
+
+      // 2. DSH < 0.2.3 (where `auth: 'required'` is ignored) or direct invocation:
+      //    enforce DSH host admission via connection.requestRejection / connection.admit.
+      const connection = webCtx.get('connection' as never) as DshConnectionAdmission | undefined
+      if (connection && typeof connection.requestRejection === 'function') {
+        const rejection = connection.requestRejection(req)
+        return typeof rejection === 'number' ? rejection : null
+      }
+      if (connection && typeof connection.admit === 'function') {
+        const admission = connection.admit(req)
+        if (admission && typeof admission.rejection === 'number') {
+          return admission.rejection
+        }
+        if (admission && admission.peer !== undefined && admission.peer !== null) {
+          return admission.peer.signal?.aborted ? 401 : null
+        }
+        return 401
+      }
+
+      // 3. Fail closed when neither an admitted Peer nor DSH connection admission is available.
+      return 503
+    }
+
     webCtx.effect(
       () =>
         webCtx.webServer.register({
           kind: 'prefix',
           path: '/api/morphize',
           auth: 'required',
-          handler: async (req, res) => {
+          handler: async (req, res, peer) => {
+            const rejectionStatus = resolveHttpRejectionStatus(req, peer)
+            if (rejectionStatus !== null) {
+              res.writeHead(rejectionStatus)
+              res.end()
+              return
+            }
+
             try {
               const url = new URL(req.url ?? '/api/morphize', 'http://dsh.invalid')
               const method = req.method ?? 'GET'
